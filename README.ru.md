@@ -69,6 +69,25 @@ FAIL  checked=2/2  changed=1  missing=0  extra=1
 
 Оба архива закрыты. В [наборе тестов](tests/test_release.py) случай с переносами строк воспроизводится на вымышленных данных. Там же есть примеры с пропавшими и лишними файлами, дубликатами путей и повреждённым ZIP.
 
+## Открытые примеры проверки релизов
+
+Эти четыре проекта того же автора используют VQS при подготовке архивов. Каждый ZIP по ссылке содержит исходный код и `SOURCE-MANIFEST-SHA256.txt`. Автоматические архивы GitHub с пометкой *Source code* собираются отдельно, в них этот манифест не входит.
+
+| Проект | Архив релиза | Проверено файлов |
+| --- | --- | ---: |
+| [VegaClient Inventory](https://github.com/vegacom98/vega-client-inventory) | [vega-client-inventory-0.1.0.zip](https://github.com/vegacom98/vega-client-inventory/releases/download/v0.1.0/vega-client-inventory-0.1.0.zip) | 9/9 |
+| [VegaServer Inventory](https://github.com/vegacom98/vega-server-inventory) | [vega-server-inventory-0.1.0.zip](https://github.com/vegacom98/vega-server-inventory/releases/download/v0.1.0/vega-server-inventory-0.1.0.zip) | 10/10 |
+| [AutoPilotVPN Selector](https://github.com/vegacom98/autopilotvpn-selector) | [autopilotvpn-selector-0.1.0.zip](https://github.com/vegacom98/autopilotvpn-selector/releases/download/v0.1.0/autopilotvpn-selector-0.1.0.zip) | 8/8 |
+| [Vega Network Monitor](https://github.com/vegacom98/vega-network-monitor) | [vega-network-monitor-0.1.0.zip](https://github.com/vegacom98/vega-network-monitor/releases/download/v0.1.0/vega-network-monitor-0.1.0.zip) | 8/8 |
+
+```sh
+python3 vqs_release.py check vega-client-inventory-0.1.0.zip
+```
+
+```text
+PASS  checked=9/9  changed=0  missing=0  extra=0
+```
+
 ## Участие в разработке
 
 ```sh

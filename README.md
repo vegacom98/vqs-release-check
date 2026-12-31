@@ -71,6 +71,25 @@ On Linux, VQS checked two existing source ZIPs against the manifests they alread
 
 Both archives are private. The [test suite](tests/test_release.py) recreates the line-ending case using generated files and also tests missing and extra files, duplicate paths and ZIP corruption.
 
+## Verify a public release
+
+These four projects from the same maintainer used VQS to check the release packages below. Download a linked ZIP containing the source and `SOURCE-MANIFEST-SHA256.txt`. GitHub also generates separate *Source code* archives that omit this manifest.
+
+| Project | Release asset | Files checked |
+| --- | --- | ---: |
+| [VegaClient Inventory](https://github.com/vegacom98/vega-client-inventory) | [vega-client-inventory-0.1.0.zip](https://github.com/vegacom98/vega-client-inventory/releases/download/v0.1.0/vega-client-inventory-0.1.0.zip) | 9/9 |
+| [VegaServer Inventory](https://github.com/vegacom98/vega-server-inventory) | [vega-server-inventory-0.1.0.zip](https://github.com/vegacom98/vega-server-inventory/releases/download/v0.1.0/vega-server-inventory-0.1.0.zip) | 10/10 |
+| [AutoPilotVPN Selector](https://github.com/vegacom98/autopilotvpn-selector) | [autopilotvpn-selector-0.1.0.zip](https://github.com/vegacom98/autopilotvpn-selector/releases/download/v0.1.0/autopilotvpn-selector-0.1.0.zip) | 8/8 |
+| [Vega Network Monitor](https://github.com/vegacom98/vega-network-monitor) | [vega-network-monitor-0.1.0.zip](https://github.com/vegacom98/vega-network-monitor/releases/download/v0.1.0/vega-network-monitor-0.1.0.zip) | 8/8 |
+
+```sh
+python3 vqs_release.py check vega-client-inventory-0.1.0.zip
+```
+
+```text
+PASS  checked=9/9  changed=0  missing=0  extra=0
+```
+
 ## Development
 
 ```sh
