@@ -1,10 +1,25 @@
 # VQS Release Check
 
+[![CI](https://github.com/vegacom98/vqs-release-check/actions/workflows/ci.yml/badge.svg)](https://github.com/vegacom98/vqs-release-check/actions/workflows/ci.yml) · [Windows x64](https://github.com/vegacom98/vqs-release-check/releases/latest) · [Report a bug](https://github.com/vegacom98/vqs-release-check/issues/new?template=bug.md)
+
 [По-русски](README.ru.md) · [Sample release](examples/bundle) · [Regression tests](tests/test_release.py) · [MIT](LICENSE)
 
 Check a staged folder or a ZIP against its SHA-256 file list. Find missing files, unlisted extras and byte changes in one run. If switching between LF and CRLF would explain a difference, the report tells you which line endings the manifest expects.
 
 This standalone tool grew out of the manifest and release checks in Vega Quality System (VQS). It addresses a packaging problem we encountered when moving source releases between systems. A file can look unchanged in an editor and still have a different checksum.
+
+## Create and verify a release ZIP in one pass
+
+Run `vqs-release.exe pack stage output.zip` against a reviewed folder with no existing manifest. The tool writes hashes for the exact bytes it copies, then checks the finished archive without extracting it. Source files stay untouched. It refuses to overwrite a ZIP or put it inside the input directory. File order and ZIP timestamps are fixed. Byte-for-byte reproducibility requires the same compression library.
+
+```sh
+python3 vqs_release.py pack stage output.zip
+python3 vqs_release.py check output.zip --json
+```
+
+### Windows x64
+
+Extract the `-windows-x64.zip` package from [Releases](https://github.com/vegacom98/vqs-release-check/releases/latest) and double-click `Run demo.cmd`. Drop a ZIP or folder onto `Check release.cmd`. Use `vqs-release.exe --help` for all options. The unsigned portable build needs neither admin rights nor an installed runtime.
 
 ## Try it in 30 seconds
 

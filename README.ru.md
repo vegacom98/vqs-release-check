@@ -1,10 +1,25 @@
 # VQS Release Check
 
+[![CI](https://github.com/vegacom98/vqs-release-check/actions/workflows/ci.yml/badge.svg)](https://github.com/vegacom98/vqs-release-check/actions/workflows/ci.yml) · [Windows x64](https://github.com/vegacom98/vqs-release-check/releases/latest) · [Сообщить об ошибке](https://github.com/vegacom98/vqs-release-check/issues/new?template=bug.md)
+
 [English](README.md) · [Пример релиза](examples/bundle) · [Тесты](tests/test_release.py) · [MIT](LICENSE)
 
 Утилита сравнивает содержимое папки или ZIP-архива со списком файлов и их контрольных сумм SHA-256. За один запуск она показывает, какие файлы пропали, какие добавились и какие изменились. Если расхождение объясняется переносами строк Windows или Unix, в отчёте будет подсказка.
 
 Утилита выросла из проверок исходников и релизов Vega Quality System. Её можно использовать отдельно в проектах на любом языке.
+
+## Создание и проверка архива одной командой
+
+Запустите `vqs-release.exe pack stage output.zip` для подготовленной папки без манифеста. Утилита вычисляет SHA-256 по записываемым байтам и повторно проверяет готовый ZIP без распаковки. Содержимое исходной папки сохраняется. В архив входят и скрытые файлы, заранее проверьте состав папки. Нельзя заменить существующий ZIP или создать его внутри исходной папки.
+
+```sh
+python3 vqs_release.py pack stage output.zip
+python3 vqs_release.py check output.zip --json
+```
+
+### Windows x64
+
+В разделе [Releases](https://github.com/vegacom98/vqs-release-check/releases/latest) скачайте архив с окончанием `-windows-x64.zip`. Распакуйте и дважды нажмите `Run demo.cmd`. Перетащите ZIP или папку на `Check release.cmd`. В архиве есть `vqs-release.exe`. Установка интерпретатора и права администратора не нужны. Сборка без цифровой подписи.
 
 ## Быстрый запуск
 

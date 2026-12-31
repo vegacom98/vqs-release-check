@@ -17,7 +17,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import BinaryIO
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 DEFAULT = "SOURCE-MANIFEST-SHA256.txt"
 MAX_MANIFEST = 8 * 1024 * 1024
 MAX_ENTRIES = 50_000
@@ -209,13 +209,13 @@ def check_root(root: Path) -> None:
         raise InputError("target must not be a link or a reparse point")
 
 
-def create(root: Path, manifest: str = DEFAULT) -> int:
+def staged_files(root: Path, manifest: str) -> dict[str, OpenFile]:
     check_root(root)
     name = clean_name(manifest)
     if "/" in name or name != manifest or name.casefold() == ".git":
-        raise InputError("create expects a plain manifest filename")
+        raise InputError("expected a plain manifest filename")
     if not root.is_dir():
-        raise InputError("create expects a staging directory")
+        raise InputError("expected a staging directory")
     output = root / name
     if output.exists():
         raise InputError("manifest already exists; refusing to overwrite it")
@@ -226,6 +226,12 @@ def create(root: Path, manifest: str = DEFAULT) -> int:
         raise InputError("expected between 1 and 49999 files")
     if any(".git" in p.casefold().split("/") for p in files):
         raise InputError("use a staging folder without Git metadata")
+    return files
+
+
+def create(root: Path, manifest: str = DEFAULT) -> int:
+    files = staged_files(root, manifest)
+    output = root / manifest
     lines = []
     for path in sorted(files):
         with files[path]() as stream:
@@ -235,6 +241,50 @@ def create(root: Path, manifest: str = DEFAULT) -> int:
     with output.open("xb") as stream:
         stream.write(payload)
     return len(files)
+
+
+def pack(root: Path, target: Path, manifest: str = DEFAULT) -> Report:
+    """Write an exclusive, deterministic ZIP and re-open it for verification."""
+    files = staged_files(root, manifest)
+    if target.resolve().is_relative_to(root.resolve()):
+        raise InputError("place the ZIP outside the staging folder")
+    if target.suffix.lower() != ".zip":
+        raise InputError("output must end in .zip")
+
+    def member(name: str) -> zipfile.ZipInfo:
+        info = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+        info.create_system = 3
+        info.external_attr = (stat.S_IFREG | 0o644) << 16
+        info.compress_type = zipfile.ZIP_DEFLATED
+        return info
+
+    # Open outside the cleanup block so an existing release is never removed.
+    output = target.open("xb")
+    try:
+        with output, zipfile.ZipFile(output, "w") as archive:
+            lines = bytearray()
+            total = 0
+            for name in sorted(files):
+                digest = hashlib.sha256()
+                with files[name]() as source, archive.open(member(name), "w", force_zip64=True) as sink:
+                    for chunk in iter(lambda: source.read(CHUNK), b""):
+                        total += len(chunk)
+                        if total > MAX_ZIP_BYTES:
+                            raise InputError("ZIP exceeds 8 GiB uncompressed")
+                        digest.update(chunk)
+                        sink.write(chunk)
+                lines.extend(f"{digest.hexdigest()}  {name}\n".encode())
+                if len(lines) > MAX_MANIFEST:
+                    raise InputError("manifest exceeds 8 MiB")
+            parse_manifest(bytes(lines))
+            archive.writestr(member(manifest), bytes(lines))
+        report = verify(target, manifest)
+        if not report.ok:
+            raise InputError("archive failed post-write verification")
+        return report
+    except BaseException:
+        target.unlink(missing_ok=True)
+        raise
 
 
 def show(report: Report) -> None:
@@ -254,11 +304,14 @@ def main(argv: list[str] | None = None) -> int:
     cli.add_argument("--version", action="version", version=VERSION)
     commands = cli.add_subparsers(dest="action", required=True)
     for action, help_text in (("create", "write a new manifest in a staging folder"),
+                              ("pack", "write and verify a new ZIP outside a staging folder"),
                               ("check", "check a directory or ZIP without extraction")):
         parser = commands.add_parser(action, help=help_text)
         parser.add_argument("target", type=Path)
         parser.add_argument("--manifest", default=DEFAULT, help=f"embedded filename (default: {DEFAULT})")
-        if action == "check":
+        if action == "pack":
+            parser.add_argument("output", type=Path)
+        if action != "create":
             parser.add_argument("--json", action="store_true", help="print a JSON report")
     args = cli.parse_args(argv)
     try:
@@ -266,7 +319,8 @@ def main(argv: list[str] | None = None) -> int:
             count = create(args.target, args.manifest)
             print(f"Created {args.manifest} for {count} files")
             return 0
-        report = verify(args.target, args.manifest)
+        report = (pack(args.target, args.output, args.manifest) if args.action == "pack"
+                  else verify(args.target, args.manifest))
     except (OSError, ValueError, zipfile.BadZipFile, EOFError, RuntimeError,
             zlib.error, lzma.LZMAError) as exc:
         if getattr(args, "json", False):
