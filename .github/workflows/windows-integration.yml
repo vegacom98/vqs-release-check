@@ -1,0 +1,35 @@
+name: Windows release integration
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows-integration.yml'
+      - 'tools/test_published.py'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Fetch the five published Windows packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for project in vqs-release-check vega-client-inventory vega-server-inventory autopilotvpn-selector vega-network-monitor; do
+            gh release download v0.2.0 --repo "vegacom98/$project" \
+              --pattern "$project-0.2.0-windows-x64.zip" --dir downloads
+          done
+      - name: Check pinned SHA-256 digests, manifests and real Windows CLI behavior
+        run: python -B tools/test_published.py downloads

@@ -86,21 +86,37 @@ FAIL  checked=2/2  changed=1  missing=0  extra=1
 
 ## Открытые примеры проверки релизов
 
-Эти четыре проекта того же автора используют VQS при подготовке архивов. Каждый ZIP по ссылке содержит исходный код и `SOURCE-MANIFEST-SHA256.txt`. Автоматические архивы GitHub с пометкой *Source code* собираются отдельно, в них этот манифест не входит.
+Эти четыре проекта того же автора используют VQS при подготовке релизов. В таблице приведены результаты проверки исходных файлов версии 0.2.0. Скачай архив с окончанием `-source.zip`. Он содержит `SOURCE-MANIFEST-SHA256.txt`. Автоматические архивы GitHub с пометкой *Source code* собираются отдельно, в них этот манифест не входит.
 
-| Проект | Архив релиза | Проверено файлов |
-| --- | --- | ---: |
-| [VegaClient Inventory](https://github.com/vegacom98/vega-client-inventory) | [vega-client-inventory-0.1.0.zip](https://github.com/vegacom98/vega-client-inventory/releases/download/v0.1.0/vega-client-inventory-0.1.0.zip) | 9/9 |
-| [VegaServer Inventory](https://github.com/vegacom98/vega-server-inventory) | [vega-server-inventory-0.1.0.zip](https://github.com/vegacom98/vega-server-inventory/releases/download/v0.1.0/vega-server-inventory-0.1.0.zip) | 10/10 |
-| [AutoPilotVPN Selector](https://github.com/vegacom98/autopilotvpn-selector) | [autopilotvpn-selector-0.1.0.zip](https://github.com/vegacom98/autopilotvpn-selector/releases/download/v0.1.0/autopilotvpn-selector-0.1.0.zip) | 8/8 |
-| [Vega Network Monitor](https://github.com/vegacom98/vega-network-monitor) | [vega-network-monitor-0.1.0.zip](https://github.com/vegacom98/vega-network-monitor/releases/download/v0.1.0/vega-network-monitor-0.1.0.zip) | 8/8 |
+| Проект | Исходный код | Проверено файлов | Windows x64 |
+| --- | --- | ---: | --- |
+| [VegaClient Inventory](https://github.com/vegacom98/vega-client-inventory) | [vega-client-inventory-0.2.0-source.zip](https://github.com/vegacom98/vega-client-inventory/releases/download/v0.2.0/vega-client-inventory-0.2.0-source.zip) | 17/17 | [ZIP](https://github.com/vegacom98/vega-client-inventory/releases/download/v0.2.0/vega-client-inventory-0.2.0-windows-x64.zip) |
+| [VegaServer Inventory](https://github.com/vegacom98/vega-server-inventory) | [vega-server-inventory-0.2.0-source.zip](https://github.com/vegacom98/vega-server-inventory/releases/download/v0.2.0/vega-server-inventory-0.2.0-source.zip) | 17/17 | [ZIP](https://github.com/vegacom98/vega-server-inventory/releases/download/v0.2.0/vega-server-inventory-0.2.0-windows-x64.zip) |
+| [AutoPilotVPN Selector](https://github.com/vegacom98/autopilotvpn-selector) | [autopilotvpn-selector-0.2.0-source.zip](https://github.com/vegacom98/autopilotvpn-selector/releases/download/v0.2.0/autopilotvpn-selector-0.2.0-source.zip) | 16/16 | [ZIP](https://github.com/vegacom98/autopilotvpn-selector/releases/download/v0.2.0/autopilotvpn-selector-0.2.0-windows-x64.zip) |
+| [Vega Network Monitor](https://github.com/vegacom98/vega-network-monitor) | [vega-network-monitor-0.2.0-source.zip](https://github.com/vegacom98/vega-network-monitor/releases/download/v0.2.0/vega-network-monitor-0.2.0-source.zip) | 17/17 | [ZIP](https://github.com/vegacom98/vega-network-monitor/releases/download/v0.2.0/vega-network-monitor-0.2.0-windows-x64.zip) |
 
 ```sh
-python3 vqs_release.py check vega-client-inventory-0.1.0.zip
+python3 vqs_release.py check vega-client-inventory-0.2.0-source.zip
 ```
 
 ```text
-PASS  checked=9/9  changed=0  missing=0  extra=0
+PASS  checked=17/17  changed=0  missing=0  extra=0
+```
+
+[Сквозной тест на Windows](https://github.com/vegacom98/vqs-release-check/actions/workflows/windows-integration.yml) скачивает пять ZIP-архивов, включая VQS, и сверяет SHA-256 каждого до распаковки. Затем он проверяет манифесты, передаёт демонстрационный снимок VegaClient в VegaServer, сверяет отчёты JSON, CSV и HTML и запускает примеры двух других утилит. Отдельная проверка меняет LF на CRLF и ожидает код возврата 1 с указанием причины.
+
+### Добавление проверки в GitHub Actions
+
+Добавь эти два шага в задание с Python 3.10 или новее после создания `dist/release.zip` с манифестом. Версия VQS закреплена за коммитом релиза 0.2.0.
+
+```yaml
+- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+  with:
+    repository: vegacom98/vqs-release-check
+    ref: b8b1ba69d6c63f5cf02863e6e1b734fe0db48847
+    path: .vqs-tool
+    persist-credentials: false
+- run: python .vqs-tool/vqs_release.py check dist/release.zip --json
 ```
 
 ## Участие в разработке
