@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/vegacom98/vqs-release-check/actions/workflows/ci.yml/badge.svg)](https://github.com/vegacom98/vqs-release-check/actions/workflows/ci.yml) · [Windows x64](https://github.com/vegacom98/vqs-release-check/releases/latest) · [Сообщить об ошибке](https://github.com/vegacom98/vqs-release-check/issues/new?template=bug.md)
 
-[English](README.md) · [Пример релиза](examples/bundle) · [Тесты](tests/test_release.py) · [MIT](LICENSE)
+[English](README.md) · [Демо в браузере](https://vega-open-tools.hazyfirefly16384.chatgpt.site/?lang=ru#vqs) · [Пример релиза](examples/bundle) · [Тесты](tests/test_release.py) · [MIT](LICENSE)
 
 Утилита сравнивает содержимое папки или ZIP-архива со списком файлов и их контрольных сумм SHA-256. За один запуск она показывает, какие файлы пропали, какие добавились и какие изменились. Если расхождение объясняется переносами строк Windows или Unix, в отчёте будет подсказка.
 

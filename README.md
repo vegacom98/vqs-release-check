@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/vegacom98/vqs-release-check/actions/workflows/ci.yml/badge.svg)](https://github.com/vegacom98/vqs-release-check/actions/workflows/ci.yml) · [Windows x64](https://github.com/vegacom98/vqs-release-check/releases/latest) · [Report a bug](https://github.com/vegacom98/vqs-release-check/issues/new?template=bug.md)
 
-[По-русски](README.ru.md) · [Sample release](examples/bundle) · [Regression tests](tests/test_release.py) · [MIT](LICENSE)
+[По-русски](README.ru.md) · [Interactive demo](https://vega-open-tools.hazyfirefly16384.chatgpt.site/?lang=en#vqs) · [Sample release](examples/bundle) · [Regression tests](tests/test_release.py) · [MIT](LICENSE)
 
 Check a staged folder or a ZIP against its SHA-256 file list. Find missing files, unlisted extras and byte changes in one run. If switching between LF and CRLF would explain a difference, the report tells you which line endings the manifest expects.
 
