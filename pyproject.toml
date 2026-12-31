@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vqs-release-check"
-version = "0.2.0"
+version = "0.3.0"
 description = "Check folders and ZIP releases against SHA-256 manifests and diagnose line-ending drift."
 readme = "README.md"
 license = "MIT"

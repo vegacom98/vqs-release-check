@@ -8,6 +8,49 @@ Check a staged folder or a ZIP against its SHA-256 file list. Find missing files
 
 This standalone tool grew out of the manifest and release checks in Vega Quality System (VQS). It addresses a packaging problem we encountered when moving source releases between systems. A file can look unchanged in an editor and still have a different checksum.
 
+## Compare two verified releases
+
+Use `diff` to list files added, removed or changed between two ZIPs or directories. Both payloads must match their own manifests. A comparison returns 0 for identical payloads, 1 for differences and 2 for invalid inputs.
+
+```sh
+python3 vqs_release.py diff old.zip new.zip --json
+```
+
+![VQS terminal output for two sample revisions](docs/release-diff.png)
+
+### Reproduce this example
+
+Run `python3 examples/compare_releases.py` from the source checkout. This creates two disposable staging folders and calls the real CLI three times. No sample files are written to the checkout. The first release contains `app.ini`, `legacy.ini` and `COPYING`. In the second release, the configuration changes from v1 to v2, the obsolete file disappears and a short help file appears. The licence fixture stays the same. The script considers exit code 1 from the final comparison the expected result and exits successfully.
+
+Both `pack` commands print PASS because each ZIP agrees with its own inventory. The second release still contains a meaningful change. This distinction matters when a packaging script forgets a file before it builds a new manifest. A self-check can faithfully describe an incomplete release. A separate comparison with a known good previous version gives reviewers a list of changes to check against the intended release notes.
+
+### Reading a comparison in automation
+
+Use `diff BEFORE AFTER` in chronological order. Each argument can point to a ZIP or directory. Include a manifest with the same name in each input. A custom shared name can be supplied with `--manifest`. No extraction, network service, or configuration file is needed. You can compare an unpacked staging directory from one machine with a ZIP produced on another. Work from stable copies while the comparison runs.
+
+The JSON result has two separate decisions. The `ok` field indicates that both inputs were verified and the comparison completed. The `identical` field records whether the verified payloads match. With a deliberate release update, expect `ok` to be true and `identical` to be false. The three arrays contain sorted relative paths. The `unchanged` field is a count so reports remain compact even for large releases. If verification fails, the command returns an error object and exit code 2. Run `check` on each input separately to locate the damaged or incomplete payload. Do not treat that result as a normal release delta.
+
+For example, the following Python fragment can run inside an existing build job after both ZIPs have been prepared. It allows additions and edits but stops the job on removals so that a reviewer can check packaging rules. Adapt this policy for projects where removals are routine.
+
+```python
+import json
+import subprocess
+import sys
+
+run = subprocess.run(
+    [sys.executable, "vqs_release.py", "diff", "old.zip", "new.zip", "--json"],
+    capture_output=True, text=True,
+)
+if run.returncode not in (0, 1):
+    raise SystemExit(run.stdout or run.stderr or "Comparison failed")
+data = json.loads(run.stdout)
+if data["removed"]:
+    raise SystemExit(f"Review removed files: {data['removed']}")
+print(data["added"], data["changed"])
+```
+
+This comparison uses file paths and content digests. A rename appears as one removal and one addition. Timestamps, ZIP compression levels, permissions and comments are outside the comparison. Two archives can have different outer checksums while containing identical files. Keep the separately published archive checksum if you need to verify a download. Keep a trusted reference to the old release as well. A manifest stored next to its payload cannot prove who published it.
+
 ## Create and verify a release ZIP in one pass
 
 Run `vqs-release.exe pack stage output.zip` against a reviewed folder with no existing manifest. The tool writes hashes for the exact bytes it copies, then checks the finished archive without extracting it. Source files stay untouched. It refuses to overwrite a ZIP or put it inside the input directory. File order and ZIP timestamps are fixed. Byte-for-byte reproducibility requires the same compression library.
@@ -48,7 +91,7 @@ python3 -m zipfile -c release.zip stage
 python3 vqs_release.py check release.zip --json
 ```
 
-A ZIP can contain the files directly or wrap them in a single directory. The checker reads entries in memory, without extracting them. Empty directories are ignored. File names are case-sensitive. Verification leaves the input unchanged.
+A ZIP can contain the files directly or wrap them in a single directory. The checker streams file data without extracting entries to disk. Empty directories are ignored. File names are case-sensitive. Verification leaves the input unchanged.
 
 ### Interpreting a failure
 
@@ -128,3 +171,7 @@ python3 -m unittest discover -s tests -v
 ```
 
 For a bug report, include the Python version, OS, expected result and a minimal synthetic example. Keep private releases, personal paths and credentials out of public issues. Contributions should include a small regression test that runs offline.
+
+## Replaying CI checks
+
+GitHub Actions runs the regression suite and generated scenarios on Linux and Windows on pull requests, pushes to main and daily at 00:07 UTC. Set `VEGA_SEED` to the run ID in the job summary to reproduce a generated case with the same runtime. Failed test logs are retained for 14 days. The scheduled job has read-only access and never publishes a release.

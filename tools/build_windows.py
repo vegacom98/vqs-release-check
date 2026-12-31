@@ -51,6 +51,8 @@ def main():
             shutil.copyfile(ROOT / doc, stage / doc)
         shutil.copytree(ROOT / "examples", stage / "examples")
         shutil.copytree(ROOT / "windows", stage, dirs_exist_ok=True)
+        shutil.copytree(ROOT / "docs", stage / "docs")
+        (stage / "examples" / "compare_releases.py").unlink()
         for folder, kind in ((source, "source"), (stage, "windows-x64")):
             archive = out / (name + "-" + kind + ".zip")
             run(sys.executable, "-B", PACKER, "pack", folder, archive)

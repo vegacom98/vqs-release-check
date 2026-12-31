@@ -17,7 +17,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import BinaryIO
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 DEFAULT = "SOURCE-MANIFEST-SHA256.txt"
 MAX_MANIFEST = 8 * 1024 * 1024
 MAX_ENTRIES = 50_000
@@ -179,7 +179,8 @@ class Report:
         return not (self.missing or self.extra or self.changed)
 
 
-def verify(target: Path, manifest: str = DEFAULT) -> Report:
+def _inspect(target: Path, manifest: str) -> tuple[Report, dict[str, str]]:
+    """Return the expected digests with verification results."""
     manifest = clean_name(manifest)
     with inventory(target, manifest) as files:
         if manifest not in files:
@@ -199,7 +200,47 @@ def verify(target: Path, manifest: str = DEFAULT) -> Report:
                 hint = line_ending_hint(files[name], expected[name])
                 if hint:
                     report.matches_after_eol[name] = hint
-        return report
+        return report, expected
+
+
+def verify(target: Path, manifest: str = DEFAULT) -> Report:
+    return _inspect(target, manifest)[0]
+
+
+@dataclass
+class Difference:
+    added: list[str]
+    removed: list[str]
+    changed: list[str]
+    unchanged: int
+
+    @property
+    def identical(self) -> bool:
+        return not (self.added or self.removed or self.changed)
+
+
+def diff(before: Path, after: Path, manifest: str = DEFAULT) -> Difference:
+    """Compare payloads only after checking both sets of files against their manifests."""
+    def checked(source: Path, side: str) -> dict[str, str]:
+        report, digests = _inspect(source, manifest)
+        if not report.ok:
+            raise InputError(f"{side} input failed verification. Run check on that input first.")
+        return digests
+
+    left = checked(before, "first")
+    right = checked(after, "second")
+    shared = left.keys() & right.keys()
+    changed = sorted(name for name in shared if left[name] != right[name])
+    return Difference(sorted(right.keys() - left.keys()), sorted(left.keys() - right.keys()),
+                      changed, len(shared) - len(changed))
+
+
+def show_diff(result: Difference) -> None:
+    print(f"DIFF  added={len(result.added)}  removed={len(result.removed)}  "
+          f"changed={len(result.changed)}  unchanged={result.unchanged}")
+    for kind in ("added", "removed", "changed"):
+        for name in getattr(result, kind):
+            print(f"  {kind:7} {name!r}")
 
 
 def check_root(root: Path) -> None:
@@ -305,16 +346,26 @@ def main(argv: list[str] | None = None) -> int:
     commands = cli.add_subparsers(dest="action", required=True)
     for action, help_text in (("create", "write a new manifest in a staging folder"),
                               ("pack", "write and verify a new ZIP outside a staging folder"),
-                              ("check", "check a directory or ZIP without extraction")):
+                              ("check", "check a directory or ZIP without extraction"),
+                              ("diff", "compare the payloads of two verified releases")):
         parser = commands.add_parser(action, help=help_text)
         parser.add_argument("target", type=Path)
         parser.add_argument("--manifest", default=DEFAULT, help=f"embedded filename (default: {DEFAULT})")
         if action == "pack":
             parser.add_argument("output", type=Path)
+        if action == "diff":
+            parser.add_argument("after", type=Path, help="newer folder or ZIP with its own manifest")
         if action != "create":
             parser.add_argument("--json", action="store_true", help="print a JSON report")
     args = cli.parse_args(argv)
     try:
+        if args.action == "diff":
+            result = diff(args.target, args.after, args.manifest)
+            if args.json:
+                print(json.dumps({"ok": True, "identical": result.identical, **asdict(result)}, sort_keys=True))
+            else:
+                show_diff(result)
+            return 0 if result.identical else 1
         if args.action == "create":
             count = create(args.target, args.manifest)
             print(f"Created {args.manifest} for {count} files")
