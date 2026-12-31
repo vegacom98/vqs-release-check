@@ -1,0 +1,80 @@
+# VQS Release Check
+
+[По-русски](README.ru.md) · [Sample release](examples/bundle) · [Regression tests](tests/test_release.py) · [MIT](LICENSE)
+
+Check a staged folder or a ZIP against its SHA-256 file list. Find missing files, unlisted extras and byte changes in one run. If switching between LF and CRLF would explain a difference, the report tells you which line endings the manifest expects.
+
+This standalone tool grew out of the manifest and release checks in Vega Quality System (VQS). It addresses a packaging problem we encountered when moving source releases between systems. A file can look unchanged in an editor and still have a different checksum.
+
+## Try it in 30 seconds
+
+Use Python 3.10 or later. The script runs directly with the standard library. On Windows, use `py -3` in place of `python3` if needed.
+
+```sh
+python3 vqs_release.py check examples/bundle
+```
+
+```text
+PASS  checked=2/2  changed=0  missing=0  extra=0
+```
+
+For a local command, run `python3 -m pip install .` in a virtual environment. Then use `vqs-release check examples/bundle`.
+
+## Check what you ship
+
+1. Copy only the files you intend to ship into a fresh staging directory, here called `stage`.
+2. Run `create` once after reviewing its contents. It includes hidden files and refuses to overwrite an existing manifest.
+3. Package that folder with the manifest inside. Check the finished archive before distributing it.
+
+```sh
+python3 vqs_release.py create stage
+python3 vqs_release.py check stage
+python3 -m zipfile -c release.zip stage
+python3 vqs_release.py check release.zip --json
+```
+
+A ZIP can contain the files directly or wrap them in a single directory. The checker reads entries in memory, without extracting them. Empty directories are ignored. File names are case-sensitive. Verification leaves the input unchanged.
+
+### Interpreting a failure
+
+If a packaging step converted LF to CRLF and added a log, the result might look like this.
+
+```text
+FAIL  checked=2/2  changed=1  missing=0  extra=1
+  extra   'build.log'
+  changed 'app.toml'  (matches after conversion to LF)
+```
+
+Inspect the staging and packaging steps before regenerating a manifest. The hint indicates that changing only the line endings reproduced the expected digest. The file still fails the exact comparison. Hints cover files up to 8 MiB without NUL bytes.
+
+### Automation
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | All listed files match and there are no extras, or creation succeeded |
+| 1 | At least one missing, extra or changed file |
+| 2 | Invalid input, usage error or read/write failure |
+
+`check --json` returns the fields `ok`, `expected`, `checked`, `missing`, `extra`, `changed` and `matches_after_eol`. The latter maps changed paths to `LF` or `CRLF`. Input errors produce `ok: false` and `error`. In CI, propagate the exit code even if the report is uploaded separately.
+
+## Format and scope
+
+- The default file is `SOURCE-MANIFEST-SHA256.txt`. Add `--manifest SHA256SUMS` to both commands to use a different name.
+- Each UTF-8 line contains a 64-digit SHA-256 hex digest, two spaces and a relative path. A BOM, a leading `./`, Windows path separators and the ` *` binary marker are accepted. The checker does not implement GNU escaped file names.
+- Use regular files. Duplicate entries, traversal components, symbolic links, encrypted ZIP entries and self-referencing or empty manifests are rejected.
+- The manifest can be up to 8 MiB and contain up to 49,999 paths. ZIP input is limited to 50,000 entries and 8 GiB of declared uncompressed data. Run only on stable directories and build artifacts you control.
+- An embedded manifest checks consistency. A party that replaces both the files and their manifest can still produce a matching bundle. Verify the publisher or signature separately when provenance matters.
+
+## Validation on two source archives
+
+On Linux, VQS checked two existing source ZIPs against the manifests they already contained. The first matched all 835 files. In the second, 534 of 986 files matched byte for byte. All 452 remaining files matched after an in-memory conversion to LF. The archive still failed the check.
+
+Both archives are private. The [test suite](tests/test_release.py) recreates the line-ending case using generated files and also tests missing and extra files, duplicate paths and ZIP corruption.
+
+## Development
+
+```sh
+python3 -m unittest discover -s tests -v
+```
+
+For a bug report, include the Python version, OS, expected result and a minimal synthetic example. Keep private releases, personal paths and credentials out of public issues. Contributions should include a small regression test that runs offline.
