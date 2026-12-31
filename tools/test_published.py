@@ -10,16 +10,16 @@ from pathlib import Path
 from zipfile import ZipFile
 
 PACKAGES = {
-    "vqs-release-check-0.2.0-windows-x64.zip":
-        "5e75ce9b5c04f209af76c03459e2acc0710f06934a76b306b669bf173e24c09c",
-    "vega-client-inventory-0.2.0-windows-x64.zip":
-        "7df3a82ededa95e09b17863d7563ff07b2efafb33bc936c684cb33de70e58dc3",
-    "vega-server-inventory-0.2.0-windows-x64.zip":
-        "f06a7d6013f0dcb3546392f89ab2825a490cac60a9b3cba7c3c343e269f519a3",
-    "autopilotvpn-selector-0.2.0-windows-x64.zip":
-        "cd59a1a314972b940812ec2026321632e7bf6c861f278a63e36c364397b285ce",
-    "vega-network-monitor-0.2.0-windows-x64.zip":
-        "ebf02cd211b6a813d4662f43ded76f2fb6469c3cc9c425ec376a98e241b0322b",
+    "vqs-release-check-0.3.0-windows-x64.zip":
+        "de7f6d9bedc74a866e3e60e745988eeec55297fbe8696b2f1c7ebb2e93deac38",
+    "vega-client-inventory-0.3.0-windows-x64.zip":
+        "e9e1927c100498c799070612449b6931c8cf1ddfd256ce3d97444295d370eaa2",
+    "vega-server-inventory-0.3.0-windows-x64.zip":
+        "7359070ef28037acbf5b8a20f042574d12d41d734717cd242771bb0147c89bd5",
+    "autopilotvpn-selector-0.3.0-windows-x64.zip":
+        "e6bd3ac19fa19bf7fbb5cb8823e74fdd7f252873a2594151e249ade2467d388f",
+    "vega-network-monitor-0.3.0-windows-x64.zip":
+        "75a2c6fecd4305809820c770fe87120eb95778235c98854b8de17288cf0c44a3",
 }
 
 
@@ -45,7 +45,7 @@ def exercise(source, work):
         print(f"PASS download: {name}")
     locations = {}
     for name in PACKAGES:
-        project = name.removesuffix("-0.2.0-windows-x64.zip")
+        project = name.removesuffix("-0.3.0-windows-x64.zip")
         locations[project] = work / project
         with ZipFile(source / name) as package:
             package.extractall(locations[project])
@@ -72,7 +72,12 @@ def exercise(source, work):
     require([r["State"] for r in rows] == ["installed", "missing"], "CSV cell mismatch")
     html = run(server, "vega-report.exe", "--folder", scans, "--format", "html")
     require("desk-a" in html and "402" in html and "<script" not in html, "HTML mismatch")
-    print("PASS inventory: real client snapshot to JSON, CSV and offline HTML")
+    tasks = run(server, "vega-report.exe", "--folder", scans, "--format", "tasks")
+    require("check_installation" in tasks and "202" in tasks, "Expected installation task missing")
+    roster = run(client, "vega-inventory.exe", scans, "--station", "fixture", "--app-list",
+                 "examples/apps.txt")
+    require(set(json.loads(roster)["games"]) == {"101", "202"}, "App list mismatch")
+    print("PASS inventory: client demo to JSON, CSV, offline HTML and tasks, shared app list")
 
     summary = json.loads(run(selector, "autopilot-select.exe", "--summary",
                              "examples/session.json"))["summary"]
@@ -80,17 +85,27 @@ def exercise(source, work):
     ports = json.loads(run(monitor, "vega-monitor.exe", "--series", "examples/series.json", "--json"))
     require(ports["ports"][0]["peakPercent"] == 96 and
             ports["ports"][1]["skippedIntervals"] == 1, "Counter reset handling")
-    print("PASS selection and interface counters")
+    require(summary["longestUnselectedSeconds"] == 0, "Unexpected gap")
+    require(ports["ports"][0]["peakDirection"] == "rx" and
+            ports["ports"][1]["skippedSeconds"] == 10, "Coverage mismatch")
+    print("PASS selection gaps and interface coverage")
 
     # A text conversion should explain a byte mismatch without accepting it.
     note = scans / "notes.txt"
     note.write_bytes(b"one\ntwo\n")
+    before, after = work / "before.zip", work / "after.zip"
+    run(vqs, "vqs-release.exe", "pack", scans, before)
     run(vqs, "vqs-release.exe", "create", scans)
     note.write_bytes(b"one\r\ntwo\r\n")
     changed = json.loads(run(vqs, "vqs-release.exe", "check", scans, "--json", expected=1))
     require(changed["changed"] == ["notes.txt"] and
             changed["matches_after_eol"] == {"notes.txt": "LF"}, "Missing line-ending diagnostic")
     print("PASS CRLF drift: diagnostic plus exit code 1")
+    (scans / "SOURCE-MANIFEST-SHA256.txt").unlink()
+    run(vqs, "vqs-release.exe", "pack", scans, after)
+    delta = json.loads(run(vqs, "vqs-release.exe", "diff", before, after, "--json", expected=1))
+    require(delta["changed"] == ["notes.txt"] and delta["unchanged"] == 1, "Release delta")
+    print("PASS verified release delta after independent repacking")
 
 
 if __name__ == "__main__":

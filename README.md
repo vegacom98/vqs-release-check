@@ -105,6 +105,16 @@ FAIL  checked=2/2  changed=1  missing=0  extra=1
 
 Inspect the staging and packaging steps before regenerating a manifest. The hint indicates that changing only the line endings reproduced the expected digest. The file still fails the exact comparison. Hints cover files up to 8 MiB without NUL bytes.
 
+### Troubleshooting a failed build
+
+**The file looks identical in the editor.** First compare the actual files from the packaging stage with the original input. For a small text file the checker can report a match after converting to LF or CRLF in memory. Capture that result before touching the files. If Git produced the directory, run `git ls-files --eol -- path/to/file` to see the index and working-tree settings side by side. A text editor may hide a carriage return or render both variants identically. Check the export step as well. A script that reads and writes in text mode can change the bytes even when checkout settings are consistent. Choose one line-ending policy for each kind of file and run the manifest step after the final conversion. Preserve any Windows scripts that deliberately use CRLF. Make a fresh staging directory and repeat the check.
+
+**The file appears under both missing and extra.** Compare the paths first. An uppercase extension on one platform and a lowercase extension on another are different manifest paths. Moving a file into a new subdirectory has the same effect. A common outer folder around a ZIP is supported if it encloses every file and the manifest. A sibling outside that folder changes what the archive contains. Check for stray build logs, test reports and operating system metadata. Do not ignore a whole directory just to make a check green. Decide which files belong in the download and stage that exact set.
+
+**The command reports a missing manifest.** Look for the release asset with a name ending in `-source.zip` or `-windows-x64.zip` when testing a project in the table below. If you have your own package, locate the inventory inside the ZIP and check the supplied manifest name. An outer checksum list containing a hash of the whole ZIP has a different purpose. A newly generated manifest written after downloading an unverified archive cannot tell you whether the original download was intact.
+
+**A known good comparison fails in CI.** Verify that the inputs are finished before the check begins. Keep output reports in a sibling folder and wait for any copying or signing step to finish. Use the same command against the local staging directory and the final ZIP. If the folder passes and the ZIP fails, inspect the archive creation step. If both fail, inspect steps that ran between generating the manifest and collecting the files. Preserve the command, exit code and a small synthetic example when reporting a bug. Replace internal paths and file contents before sharing logs.
+
 ### Automation
 
 | Exit code | Meaning |
@@ -131,34 +141,34 @@ Both archives are private. The [test suite](tests/test_release.py) recreates the
 
 ## Verify a public release
 
-These four projects from the same maintainer use VQS to package their releases. The counts cover the source files in version 0.2.0. Choose the `-source.zip` asset, which includes `SOURCE-MANIFEST-SHA256.txt`. GitHub also generates separate *Source code* archives that omit this manifest.
+These four projects from the same maintainer use VQS to package their releases. The counts cover the source files in version 0.3.0. Choose the `-source.zip` asset, which includes `SOURCE-MANIFEST-SHA256.txt`. GitHub also generates separate *Source code* archives that omit this manifest.
 
 | Project | Source package | Files checked | Windows x64 |
 | --- | --- | ---: | --- |
-| [VegaClient Inventory](https://github.com/vegacom98/vega-client-inventory) | [vega-client-inventory-0.2.0-source.zip](https://github.com/vegacom98/vega-client-inventory/releases/download/v0.2.0/vega-client-inventory-0.2.0-source.zip) | 17/17 | [ZIP](https://github.com/vegacom98/vega-client-inventory/releases/download/v0.2.0/vega-client-inventory-0.2.0-windows-x64.zip) |
-| [VegaServer Inventory](https://github.com/vegacom98/vega-server-inventory) | [vega-server-inventory-0.2.0-source.zip](https://github.com/vegacom98/vega-server-inventory/releases/download/v0.2.0/vega-server-inventory-0.2.0-source.zip) | 17/17 | [ZIP](https://github.com/vegacom98/vega-server-inventory/releases/download/v0.2.0/vega-server-inventory-0.2.0-windows-x64.zip) |
-| [AutoPilotVPN Selector](https://github.com/vegacom98/autopilotvpn-selector) | [autopilotvpn-selector-0.2.0-source.zip](https://github.com/vegacom98/autopilotvpn-selector/releases/download/v0.2.0/autopilotvpn-selector-0.2.0-source.zip) | 16/16 | [ZIP](https://github.com/vegacom98/autopilotvpn-selector/releases/download/v0.2.0/autopilotvpn-selector-0.2.0-windows-x64.zip) |
-| [Vega Network Monitor](https://github.com/vegacom98/vega-network-monitor) | [vega-network-monitor-0.2.0-source.zip](https://github.com/vegacom98/vega-network-monitor/releases/download/v0.2.0/vega-network-monitor-0.2.0-source.zip) | 17/17 | [ZIP](https://github.com/vegacom98/vega-network-monitor/releases/download/v0.2.0/vega-network-monitor-0.2.0-windows-x64.zip) |
+| [VegaClient Inventory](https://github.com/vegacom98/vega-client-inventory) | [vega-client-inventory-0.3.0-source.zip](https://github.com/vegacom98/vega-client-inventory/releases/download/v0.3.0/vega-client-inventory-0.3.0-source.zip) | 19/19 | [ZIP](https://github.com/vegacom98/vega-client-inventory/releases/download/v0.3.0/vega-client-inventory-0.3.0-windows-x64.zip) |
+| [VegaServer Inventory](https://github.com/vegacom98/vega-server-inventory) | [vega-server-inventory-0.3.0-source.zip](https://github.com/vegacom98/vega-server-inventory/releases/download/v0.3.0/vega-server-inventory-0.3.0-source.zip) | 17/17 | [ZIP](https://github.com/vegacom98/vega-server-inventory/releases/download/v0.3.0/vega-server-inventory-0.3.0-windows-x64.zip) |
+| [AutoPilotVPN Selector](https://github.com/vegacom98/autopilotvpn-selector) | [autopilotvpn-selector-0.3.0-source.zip](https://github.com/vegacom98/autopilotvpn-selector/releases/download/v0.3.0/autopilotvpn-selector-0.3.0-source.zip) | 16/16 | [ZIP](https://github.com/vegacom98/autopilotvpn-selector/releases/download/v0.3.0/autopilotvpn-selector-0.3.0-windows-x64.zip) |
+| [Vega Network Monitor](https://github.com/vegacom98/vega-network-monitor) | [vega-network-monitor-0.3.0-source.zip](https://github.com/vegacom98/vega-network-monitor/releases/download/v0.3.0/vega-network-monitor-0.3.0-source.zip) | 17/17 | [ZIP](https://github.com/vegacom98/vega-network-monitor/releases/download/v0.3.0/vega-network-monitor-0.3.0-windows-x64.zip) |
 
 ```sh
-python3 vqs_release.py check vega-client-inventory-0.2.0-source.zip
+python3 vqs_release.py check vega-client-inventory-0.3.0-source.zip
 ```
 
 ```text
-PASS  checked=17/17  changed=0  missing=0  extra=0
+PASS  checked=19/19  changed=0  missing=0  extra=0
 ```
 
 The [Windows integration test](https://github.com/vegacom98/vqs-release-check/actions/workflows/windows-integration.yml) downloads all five Windows ZIPs including VQS and verifies their SHA-256 digests before extraction. It checks each manifest, passes a VegaClient demo snapshot to VegaServer, validates JSON, CSV and HTML reports, and runs both remaining tools on their examples. It also converts an LF file to CRLF and expects exit code 1 with a line-ending hint.
 
 ### Add a check to GitHub Actions
 
-Insert these two steps into a job with Python 3.10 or later after building `dist/release.zip` with its manifest. The VQS revision is pinned to the 0.2.0 release commit.
+Insert these two steps into a job with Python 3.10 or later after building `dist/release.zip` with its manifest. The VQS revision is pinned to the 0.3.0 release commit.
 
 ```yaml
 - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
   with:
     repository: vegacom98/vqs-release-check
-    ref: b8b1ba69d6c63f5cf02863e6e1b734fe0db48847
+    ref: 18d5534ddc6271397a12d580deb3204e064e3a9b
     path: .vqs-tool
     persist-credentials: false
 - run: python .vqs-tool/vqs_release.py check dist/release.zip --json

@@ -28,8 +28,8 @@ jobs:
         run: |
           set -euo pipefail
           for project in vqs-release-check vega-client-inventory vega-server-inventory autopilotvpn-selector vega-network-monitor; do
-            gh release download v0.2.0 --repo "vegacom98/$project" \
-              --pattern "$project-0.2.0-windows-x64.zip" --dir downloads
+            gh release download v0.3.0 --repo "vegacom98/$project" \
+              --pattern "$project-0.3.0-windows-x64.zip" --dir downloads
           done
       - name: Check pinned SHA-256 digests, manifests and real Windows CLI behavior
         run: python -B tools/test_published.py downloads
