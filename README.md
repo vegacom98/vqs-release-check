@@ -8,6 +8,32 @@ Check a staged folder or a ZIP against its SHA-256 file list. Find missing files
 
 This standalone tool grew out of the manifest and release checks in Vega Quality System (VQS). It addresses a packaging problem we encountered when moving source releases between systems. A file can look unchanged in an editor and still have a different checksum.
 
+## Where did the bytes change?
+
+The same ZIP can fail a checksum because Git converted line endings on checkout or because a later step rewrote a file. Following [Yu Lin's suggestion](https://github.com/orgs/community/discussions/217081#discussioncomment-21002447), VQS compares each selected file at three points. It hashes the indexed blob, the working file and the uncompressed ZIP entry or staged file.
+
+Run `snapshot` immediately after a clean checkout of a trusted repository, before the build. Try this from the root of a fresh VQS clone with Git and Python 3.10+.
+
+```sh
+python3 vqs_release.py snapshot checkout.json --all
+git checkout-index --all --prefix=stage/
+python3 vqs_release.py pack stage release.zip
+python3 vqs_release.py trace checkout.json release.zip
+python3 vqs_release.py check release.zip
+```
+
+The two Windows scripts should show `checkout` because Git writes them with CRLF. To track just one file, use `snapshot checkout.json "windows/Run demo.cmd"` instead of `--all`. To inspect a staging directory, run `trace checkout.json stage --json`. Only `snapshot` needs Git. The JSON snapshot contains relative paths, SHA-256 values and Git's line-ending metadata. Keep it outside the package. It contains no file contents.
+
+| Index → checkout → ZIP | Stage | Exit |
+| --- | --- | --- |
+| LF → LF → LF | `same` | 0 |
+| LF → CRLF → CRLF | `checkout` | 0 |
+| LF → LF → CRLF | `after_checkout` | 1 |
+| LF → CRLF → LF | `both` | 1 |
+| File absent from ZIP | `missing` | 1 |
+
+These examples use line endings. Any byte change counts. `trace` returns 1 if any selected file is missing or differs from the checkout, and 2 for invalid input. Use `--json` for all three full digests. The snapshot can only narrow down the interval between observations. Local edits before capture count as checkout differences. Files must keep their relative paths. Use `check` separately to verify the complete manifest, including extra files.
+
 ## Compare two verified releases
 
 Use `diff` to list files added, removed or changed between two ZIPs or directories. Both payloads must match their own manifests. A comparison returns 0 for identical payloads, 1 for differences and 2 for invalid inputs.
